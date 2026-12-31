@@ -42,7 +42,39 @@ jobs:
           node --check sw.js
       - name: Check offline assets
         run: |
-          test -f manifest.webmanifest
-          test -f icon.svg
-          grep -q "zikir40-v12" sw.js
-          echo "Offline asset audit passed"
+          python3 - <<'PY'
+          from pathlib import Path
+          import ast
+          import re
+
+          html = Path('index.html').read_text(encoding='utf-8')
+          sw = Path('sw.js').read_text(encoding='utf-8')
+          cache = re.findall(r"\bconst\s+CACHE\s*=\s*['\"]zikir40-v(\d+)['\"]", sw)
+          if len(cache) != 1:
+              raise SystemExit('expected one versioned CACHE declaration')
+          version = cache[0]
+          registration = re.findall(r'\bserviceWorker\.register\s*\(\s*[\'"](?:\./)?sw\.js\?v=(\d+)[\'"]', html)
+          if not registration or set(registration) != {version}:
+              raise SystemExit('service worker registration version mismatch')
+          markers = re.findall(r' • v(\d+)\b', html)
+          if markers and set(markers) != {version}:
+              raise SystemExit('visible app version mismatch')
+          core = re.findall(r'\bconst\s+CORE\s*=\s*(\[[^\]]*\])', sw)
+          if len(core) != 1:
+              raise SystemExit('expected one CORE asset list')
+          assets = ast.literal_eval(core[0])
+          if not isinstance(assets, list) or not all(isinstance(asset, str) for asset in assets):
+              raise SystemExit('CORE must contain local asset strings')
+          required = {'./', './index.html', './manifest.webmanifest', './icon.svg'}
+          if not required.issubset(assets):
+              raise SystemExit('missing CORE assets: ' + ', '.join(sorted(required - set(assets))))
+          for asset in assets:
+              if asset == './':
+                  continue
+              path = Path(asset)
+              if path.is_absolute() or '..' in path.parts or any(char in asset for char in '?#:'):
+                  raise SystemExit('invalid local CORE asset: ' + asset)
+              if not path.is_file():
+                  raise SystemExit('CORE asset not found: ' + asset)
+          print('Offline asset audit passed (v' + version + ')')
+          PY
