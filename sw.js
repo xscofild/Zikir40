@@ -1,4 +1,4 @@
-const CACHE='zikir40-v28';
+const CACHE='zikir40-v29';
 const CORE=["./","./index.html","./manifest.webmanifest","./icon.svg","./prayer-data-2027.js","./prayer-countdown.js","./ramazan-qibla.js","./city-auto.js","./photos/male-tekbir.jpg","./photos/male-kiyam.jpg","./photos/male-ruku.jpg","./photos/male-kalkis.jpg","./photos/male-secde.jpg","./photos/male-oturus.jpg","./photos/male-selam-right.jpg","./photos/male-selam-left.jpg","./photos/female-tekbir.jpg","./photos/female-kiyam.jpg","./photos/female-ruku.jpg","./photos/female-kalkis.jpg","./photos/female-secde.jpg","./photos/female-oturus.jpg","./photos/female-selam-right.jpg","./photos/female-selam-left.jpg"];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('zikir40-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
